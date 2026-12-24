@@ -191,17 +191,17 @@ lint が見るものは次のとおり。設定は `.oxlintrc.json`、`style/*` 
 
 | 規則 | 見るもの | `--fix` |
 | --- | --- | --- |
-| `stylex/sort-keys` | スタイルの並び順（`order: "clean"`） | 並べ替える |
-| `stylex/no-unused` | 使っていないスタイル | 消す |
-| `stylex/enforce-extension` | `defineVars`・`defineConsts` が `.stylex.ts` にあり、ほかの export と混ざっていないこと | — |
+| `stylex/sort-keys` | スタイルの並び順（`order: "clean"`）。重なる `@media` は後に書いたほうが勝つので、`@media` どうしの順番は変えない | 並べ替える |
+| `style/no-unused` | 使っていないスタイル。`@stylexjs/eslint-plugin` の `no-unused` を、`const { root } = styles` のようにまとめて参照しているときは消さないようにしたもの | 消す |
+| `stylex/enforce-extension` | `defineVars`・`defineConsts` が `.stylex.ts` にあり、ほかの export と混ざっていないこと（`.stylex.tsx` や `.stylex.js` も通るので、`.ts` かどうかはレビューで見る） | — |
 | `style/styles-at-bottom` | `stylex.create` がファイルの一番下にあり、export されていないこと | — |
 | `style/spacing-scale` | 4px の倍数でない余白 | — |
 | `style/font-size-scale` | 偶数 px でない文字サイズ | — |
 | `style/z-index-token` | z-index に直接書いた数値 | — |
 | `max-lines` | 300 行を超える `.tsx` | — |
 
-- `--fix` の並べ替えは、1 回につき入れ子 1 段しか進まない。残ったらもう一度かける。pre-commit は直り切るまで繰り返す
-- `style/*` が見るのは、`stylex.create`・`stylex.keyframes`・`style` 属性に書いた値と、同じファイルの定数。**`em`・`calc()`・CSS 変数・別ファイルから import した値・CSS ファイルは見ない。** 共通部品を使っているかどうかと合わせて、レビューで見る
+- `--fix` の並べ替えは、1 回につき入れ子 1 段しか進まない。残ったらもう一度かける。pre-commit は変わらなくなるまで繰り返す
+- `style/*` が見るのは、`stylex.create`・`stylex.keyframes`・`style` 属性に書いた値と、同じファイルの定数。**`em`・`calc()`・CSS 変数・関数の戻り値・別ファイルから import した値・CSS ファイルは見ない。** 共通部品を使っているかどうかと合わせて、レビューで見る
 
 ### `apps/app` — StyleX
 
@@ -209,7 +209,7 @@ lint が見るものは次のとおり。設定は `.oxlintrc.json`、`style/*` 
 
 - 共通部品は `src/components/ui/` の `Stack`（並べ方）・`Text`（文字）・`Button` と `ButtonLink`（ボタンとボタンの見た目のリンク）・`Card`（枠）。props の名前は Astryx に寄せてある。足りない分は `xstyle` で渡す
 - `@stylexjs/stylex` は実行時にも残るので dependency、コンパイラの `@stylexjs/unplugin` は devDependency
-- **トークンは色・フォント・z-index だけ。** `src/styles/tokens.stylex.ts` にまとめ、色とフォントは `stylex.defineVars`、z-index は `stylex.defineConsts` で定義する（どちらも `.stylex.ts` のファイルにしか書けない）。余白や文字サイズはトークンにせず、各 `stylex.create` に直接書く
+- **トークンは色・フォント・z-index だけ。** `src/styles/tokens.stylex.ts` にまとめ、色とフォントは `stylex.defineVars`、z-index は `stylex.defineConsts` で定義する（どちらも `.stylex.ts` のファイルにしか書けない）。色の値は Tailwind CSS v4 の既定パレット（slate / emerald / rose）と同じ。余白や文字サイズはトークンにせず、各 `stylex.create` に直接書く
 - `src/styles/globals.css` は最小限の reset と、`html` / `body` の土台だけ。**StyleX の出力は `globals.css` の要素セレクタより必ず強い**ので、個別の要素のスタイルは `globals.css` ではなく `stylex.create` に書く（`useCSSLayers` は既定の `false`）
 - **配色は light 固定**（`color-scheme: light`）。ダークモードは無い
 - `@/` エイリアスは `vite.config.ts` の `stylex.vite({ aliases })` にも書く。StyleX は `*.stylex.ts` の実体を tsconfig の `paths` を見ずに解決するため
@@ -251,7 +251,7 @@ lint が見るものは次のとおり。設定は `.oxlintrc.json`、`style/*` 
 - Turborepo は `lint` の結果をキャッシュする。`.oxlintrc.json` と `oxlint-plugins/` の変更でやり直すよう、`turbo.json` の `globalDependencies` に入れてある
 - **依存の向きは oxlint の `no-restricted-imports` で止めている。** 中身は [directory-structure.md の lint で強制している](directory-structure.md#lint-で強制している)
 - lefthook の pre-commit がステージ済みの JS/TS に `oxlint --fix` と `oxfmt` をかけ、pre-push が `pnpm lint` を流す
-- GitHub Actions は `pnpm lint`・`pnpm fmt:check`・`pnpm test`・`pnpm build` を流す。フックを飛ばした変更もここで止まる
+- GitHub Actions は `pnpm lint`・`pnpm fmt:check`・`pnpm test`・`pnpm build` を流す。フックを飛ばした変更の違反もここで分かる。`main` のブランチ保護の必須チェックには入れていないので、落ちていてもマージはできる
 - **公開から 7 日未満のバージョンは入れない。** `pnpm-workspace.yaml` の `minimumReleaseAge: 10080`（分）と `renovate.json5` の `minimumReleaseAge: "7 days"` を揃えている。例外の入れ方は [runbooks/minimum-release-age.md](../runbooks/minimum-release-age.md)
 - アプリのテストを走らせる仕組み（テストランナーと script）は今は無い。置き場所の規約だけがある（[directory-structure.md のテストの置き場所](directory-structure.md#テストの置き場所)）
 

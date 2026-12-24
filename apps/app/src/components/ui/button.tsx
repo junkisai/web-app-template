@@ -6,7 +6,7 @@ import { Link } from '@tanstack/react-router'
 import { colors } from '@/styles/tokens.stylex'
 
 import type { StyleXStyles } from '@stylexjs/stylex'
-import type { LinkProps } from '@tanstack/react-router'
+import type { LinkComponentProps } from '@tanstack/react-router'
 
 type LookProps = {
   variant: keyof typeof variants
@@ -47,7 +47,7 @@ export function ButtonLink({
   size = 'md',
   xstyle,
   ...props
-}: LinkProps & LookProps) {
+}: Omit<LinkComponentProps, 'className' | 'style'> & LookProps) {
   return (
     <Link
       {...props}

@@ -31,6 +31,8 @@ export function TextField({ label, onChange, ...props }: Props) {
 }
 
 const styles = stylex.create({
+  // Stack にすると span が inline でなくなり、行送りが 4px 変わる
+  // https://github.com/junkisai/web-app-template/pull/227
   field: { display: 'block' },
   input: {
     width: '100%',

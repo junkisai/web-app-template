@@ -60,6 +60,48 @@ const cases = [
     ),
     null,
   ],
+  [
+    '余白: 内側の定数が外側より優先される',
+    `export const SPACE = 4
+export function Sample() {
+  const SPACE = 7
+  return <p style={{ gap: SPACE }} />
+}`,
+    SPACING,
+  ],
+  [
+    '余白: style 属性に渡した定数オブジェクト',
+    `const layout = { gap: 7 }
+export const Sample = () => <p style={layout} />`,
+    SPACING,
+  ],
+  [
+    '余白: 計算した結果',
+    `const STEP = 3
+export const Sample = () => <p style={{ gap: STEP * 3, padding: 8 }} />`,
+    SPACING,
+  ],
+  [
+    '余白: 計算の途中の数値は見ない',
+    `const space = (n: number) => n * 4
+const STEP = 4
+export const Sample = () => (
+  <p style={{ gap: 2 * 4, margin: \`\${STEP}px\`, padding: space(3) }} />
+)`,
+    null,
+  ],
+  [
+    '余白: スタイル名が gap でも幅は見ない',
+    `import * as stylex from '@stylexjs/stylex'
+export const Sample = () => <p {...stylex.props(styles.gap)} />
+const styles = stylex.create({ gap: { width: 7 } })`,
+    null,
+  ],
+  [
+    '余白: 疑似要素の中',
+    withStyles(`{ '::before': { marginTop: 5 } }`),
+    SPACING,
+  ],
   ['文字サイズ: 奇数 px', withStyles(`{ fontSize: '13px' }`), FONT_SIZE],
   [
     '文字サイズ: 端数になる rem',
@@ -104,6 +146,39 @@ export { styles }`,
     POSITION,
   ],
   [
+    '位置: 関数の中の create',
+    `import * as stylex from '@stylexjs/stylex'
+export function Sample() {
+  const styles = stylex.create({ a: { color: 'red' } })
+  return <p {...stylex.props(styles.a)} />
+}`,
+    POSITION,
+  ],
+  [
+    '位置: 型を付けた export',
+    withoutComponent(
+      `export const styles = stylex.create({ a: { color: 'red' } }) satisfies object`,
+    ),
+    POSITION,
+  ],
+  [
+    '並び順: @media どうしの順番は変えない',
+    withStyles(
+      `{ color: { default: 'red', '@media (min-width: 768px)': 'blue', '@media (min-width: 1024px)': 'green' } }`,
+    ),
+    null,
+  ],
+  [
+    '未使用: 分割代入で使うスタイルは残す',
+    `import * as stylex from '@stylexjs/stylex'
+export function Sample() {
+  const { root } = styles
+  return <p {...stylex.props(root)} />
+}
+const styles = stylex.create({ root: { color: 'red' } })`,
+    null,
+  ],
+  [
     '並び順',
     withStyles(`{ color: 'red', display: 'flex' }`),
     'stylex(sort-keys)',
@@ -111,7 +186,7 @@ export { styles }`,
   [
     '未使用',
     withStyles(`{ color: 'red' }, dead: { color: 'red' }`),
-    'stylex(no-unused)',
+    'style(no-unused)',
   ],
   [
     'トークンの置き場所',
