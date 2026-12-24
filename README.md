@@ -51,8 +51,10 @@ pnpm install
 
 | フック | 実行内容 |
 | --- | --- |
-| pre-commit | ステージ済みの JS/TS に `oxlint --fix` と `oxfmt` をかけ、修正結果を自動でステージし直します |
+| pre-commit | ステージ済みの JS/TS に `oxlint --fix` と `oxfmt` をかけ、修正結果を自動でステージし直します。スタイルの並べ替えと未使用のスタイルの削除もここで済みます |
 | pre-push | `pnpm lint`（`tsc --noEmit`・`oxlint`・`knip`）を実行し、エラーがあれば push を中断します |
+
+PR と `main` への push では、GitHub Actions（[ci.yml](./.github/workflows/ci.yml)）が `pnpm lint`・`pnpm fmt:check`・`pnpm test`・`pnpm build` を実行します。
 
 フックを一時的に飛ばしたいときは `LEFTHOOK=0 git commit` のように環境変数を付けます。
 

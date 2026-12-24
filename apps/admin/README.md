@@ -50,7 +50,7 @@ pnpm -F admin exec astryx docs tokens           # トークンの一覧
 
 **まず Astryx のコンポーネントと props で足りないかを見る。** `Stack` の `gap` / `padding`、`Card` の `elevation` のように、間隔と装飾はほぼ props で足りる。自前の `Button` や `Table` を作ると、同じものが 2 系統になる。
 
-どうしても要るときは `stylex.create` で書く（`apps/app` と同じ）。値は Astryx のトークンを CSS 変数で参照する。
+どうしても要るときは `stylex.create` で、使う部品と同じファイルの一番下に書く（[両アプリに共通の決まり](../../docs/architecture/overview.md#両アプリに共通の決まり)）。値は Astryx のトークンを CSS 変数で参照する。
 
 ```ts
 const styles = stylex.create({

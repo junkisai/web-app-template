@@ -1,8 +1,10 @@
 {
   "$schema": "https://turborepo.org/schema.json",
+  "globalDependencies": [".oxlintrc.json", "oxlint-plugins/**"],
   "tasks": {
     "gen": {},
     "dev": {},
+    "build": { "cache": false },
     "lint": {},
     "fmt": {}
   }
