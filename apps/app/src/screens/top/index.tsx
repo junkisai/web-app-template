@@ -1,9 +1,12 @@
 import { useState, useTransition } from 'react'
 
 import * as stylex from '@stylexjs/stylex'
-import { Link } from '@tanstack/react-router'
 
-import { colors, fonts } from '@/styles/tokens.stylex'
+import { Button, ButtonLink } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Stack } from '@/components/ui/stack'
+import { Text } from '@/components/ui/text'
+import { colors } from '@/styles/tokens.stylex'
 import { authClient } from '@packages/auth/auth-client'
 
 import type { User } from '@/features/users/types/user'
@@ -37,198 +40,101 @@ export function TopPage({ users }: Props) {
   }
 
   return (
-    <main {...stylex.props(styles.main)}>
-      <div {...stylex.props(styles.intro)}>
-        <h1 {...stylex.props(styles.title)}>Hello, TanStack Start!</h1>
-        <p {...stylex.props(styles.lead)}>
+    <Stack as="main" gap={6} xstyle={styles.main}>
+      <Stack gap={2}>
+        <Text as="h1" size="2xl" weight="bold" color="accentLight">
+          Hello, TanStack Start!
+        </Text>
+        <Text size="sm" color="muted">
           Better Auth is connected. Use the login screen to create an account
           and confirm the session state.
-        </p>
-      </div>
+        </Text>
+      </Stack>
 
-      <section {...stylex.props(styles.card)}>
-        <div {...stylex.props(styles.actions)}>
-          <Link to="/login" {...stylex.props(styles.loginLink)}>
+      <Card as="section" radius="md" xstyle={styles.card}>
+        <Stack direction="horizontal" gap={3} align="center" wrap="wrap">
+          <ButtonLink to="/login" variant="primary">
             Open login screen
-          </Link>
+          </ButtonLink>
 
           {session.data ? (
-            <button
-              type="button"
-              onClick={onSignOut}
-              disabled={isPending}
-              {...stylex.props(styles.signOutButton)}
-            >
+            <Button variant="outline" onClick={onSignOut} disabled={isPending}>
               {isPending ? 'Signing out...' : 'Sign out'}
-            </button>
+            </Button>
           ) : null}
-        </div>
+        </Stack>
 
         {session.isPending ? (
-          <p {...stylex.props(styles.pendingText)}>
+          <Text size="sm" color="subtle">
             Loading current session...
-          </p>
+          </Text>
         ) : session.data ? (
-          <div {...stylex.props(styles.sessionInfo)}>
+          <Stack gap={1} xstyle={styles.sessionInfo}>
             <p>
               Signed in as{' '}
-              <span {...stylex.props(styles.emphasis)}>
+              <Text as="span" weight="medium">
                 {session.data.user.email}
-              </span>
+              </Text>
             </p>
             <p>Name: {session.data.user.name}</p>
-            <p {...stylex.props(styles.userId)}>
+            <Text size="xs" isMono>
               User ID: {session.data.user.id}
-            </p>
-          </div>
+            </Text>
+          </Stack>
         ) : (
-          <p {...stylex.props(styles.lead)}>
+          <Text size="sm" color="muted">
             No active session. Open the login screen to authenticate.
-          </p>
+          </Text>
         )}
 
         {errorMessage ? (
-          <div {...stylex.props(styles.errorBox)}>{errorMessage}</div>
+          <Card radius="sm" tone="danger" xstyle={styles.errorBox}>
+            {errorMessage}
+          </Card>
         ) : null}
-      </section>
+      </Card>
 
-      <section {...stylex.props(styles.userSection)}>
-        <ul {...stylex.props(styles.userList)}>
+      <Stack as="section" gap={3}>
+        <Stack as="ul" gap={2}>
           {users.map((row) => (
-            <li key={row.id} {...stylex.props(styles.userItem)}>
+            <Card as="li" key={row.id} radius="sm" xstyle={styles.userItem}>
               {row.name}
-            </li>
+            </Card>
           ))}
-        </ul>
-      </section>
-    </main>
+        </Stack>
+      </Stack>
+    </Stack>
   )
 }
 
 const styles = stylex.create({
   main: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '1.5rem',
-    marginInline: 'auto',
-    minHeight: '100vh',
     width: '100%',
     maxWidth: '48rem',
-    paddingInline: '1.5rem',
+    minHeight: '100vh',
+    marginInline: 'auto',
     paddingBlock: '4rem',
-  },
-  intro: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.5rem',
-  },
-  title: {
-    fontSize: '1.875rem',
-    lineHeight: '2.25rem',
-    fontWeight: 700,
-    color: colors.accentText,
-  },
-  lead: {
-    fontSize: '0.875rem',
-    lineHeight: '1.25rem',
-    color: colors.textMuted,
+    paddingInline: '1.5rem',
   },
   card: {
     display: 'flex',
     flexDirection: 'column',
     gap: '1rem',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.border,
-    borderRadius: '1rem',
-    backgroundColor: colors.surface,
     padding: '1.25rem',
   },
-  actions: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '0.75rem',
-  },
-  loginLink: {
-    borderRadius: '9999px',
-    backgroundColor: {
-      default: colors.accent,
-      ':hover': colors.accentHover,
-    },
-    paddingInline: '1rem',
-    paddingBlock: '0.5rem',
-    fontSize: '0.875rem',
-    lineHeight: '1.25rem',
-    fontWeight: 500,
-    color: colors.textInverse,
-  },
-  signOutButton: {
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: {
-      default: colors.borderStrong,
-      ':hover': colors.borderHover,
-    },
-    borderRadius: '9999px',
-    paddingInline: '1rem',
-    paddingBlock: '0.5rem',
-    fontSize: '0.875rem',
-    lineHeight: '1.25rem',
-    color: colors.textBody,
-    cursor: { default: null, ':disabled': 'not-allowed' },
-    opacity: { default: null, ':disabled': 0.6 },
-  },
-  pendingText: {
-    fontSize: '0.875rem',
-    lineHeight: '1.25rem',
-    color: colors.textSubtle,
-  },
   sessionInfo: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.25rem',
     fontSize: '0.875rem',
     lineHeight: '1.25rem',
     color: colors.textBody,
-  },
-  emphasis: {
-    fontWeight: 500,
-  },
-  userId: {
-    fontFamily: fonts.mono,
-    fontSize: '0.75rem',
-    lineHeight: '1rem',
   },
   errorBox: {
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.dangerBorder,
-    borderRadius: '0.75rem',
-    backgroundColor: colors.dangerSurface,
-    paddingInline: '1rem',
     paddingBlock: '0.75rem',
+    paddingInline: '1rem',
     fontSize: '0.875rem',
     lineHeight: '1.25rem',
-    color: colors.dangerText,
-  },
-  userSection: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.75rem',
-  },
-  userList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.5rem',
   },
   userItem: {
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.border,
-    borderRadius: '0.75rem',
-    backgroundColor: colors.surface,
-    paddingInline: '1rem',
     paddingBlock: '0.75rem',
+    paddingInline: '1rem',
   },
 })
