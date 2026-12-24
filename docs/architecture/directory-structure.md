@@ -128,7 +128,7 @@ src/screens/user-list/
 
 どの階層も、**必要なディレクトリだけ作る。** 全部そろえない。1〜2 個のうちは `index.tsx` の横に平置きし（`users/types.ts`）、3 つ目が来てから `types/` を掘る。
 
-`components/ui`・`components/layout`・`hooks`・`utils` は空の状態で始まる。**必要になったらこのパスに作る。別の名前のディレクトリを新設しない。**
+`components/ui` には `button.tsx`・`card.tsx`・`stack.tsx`・`text.tsx` がある（`apps/app` だけ）。`components/layout`・`hooks`・`utils` は空の状態で始まる。**必要になったらこのパスに作る。別の名前のディレクトリを新設しない。**
 
 `scripts/` はサブディレクトリを作らずフラットに置き、ファイル名で役割を表す。
 
@@ -354,7 +354,9 @@ flowchart LR
 
 **ファイル名とその中の識別子は、綴りだけ変えて対応させる。** `user-card.tsx` が `UserCard` を export する。default export は使わない。
 
-部品に CSS やテストを添えたくなったら、**kebab-case のディレクトリを切って `index.tsx` に置く**（`components/ui/button/index.tsx`）。1 ファイルで済むうちは切らない。
+部品にテストを添えたくなったら、**kebab-case のディレクトリを切って `index.tsx` に置く**（`components/ui/button/index.tsx`）。1 ファイルで済むうちは切らない。
+
+スタイルは別ファイルに分けず、部品と同じファイルの一番下に書く（[overview.md の両アプリに共通の決まり](overview.md#両アプリに共通の決まり)）。
 
 **バレルファイル（`index.ts` で再 export するだけのファイル）は作らない。** Vite の tree shaking を妨げる。上の `button/index.tsx` はコンポーネントの実体なので当たらないが、`users/index.ts` のようにドメインの中身をまとめて再 export するのは禁止。実装ファイルを直接 import する。
 

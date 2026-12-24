@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex'
 
 /**
- * 画面から参照する色とフォント。値は移行前に使っていた Tailwind v4 の
+ * 画面から参照する色とフォント。色の値は移行前に使っていた Tailwind v4 の
  * 既定パレット（slate / emerald / rose）をそのまま写している。
  *
  * `defineVars` は `.stylex.ts` のファイルにしか書けない（StyleX の制約）。
@@ -57,4 +57,21 @@ export const colors = stylex.defineVars({
 
 export const fonts = stylex.defineVars({
   mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+})
+
+/** @public */
+export const zIndex = stylex.defineConsts({
+  hide: -1,
+  base: 0,
+  docked: 10,
+  dropdown: 1000,
+  sticky: 1100,
+  banner: 1200,
+  overlay: 1300,
+  modal: 1400,
+  popover: 1500,
+  skipNav: 1600,
+  toast: 1700,
+  tooltip: 1800,
+  max: 2147483647,
 })

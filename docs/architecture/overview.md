@@ -178,18 +178,43 @@ env.APP_BASE_URL // string | undefined
 
 ## スタイリング
 
+### 両アプリに共通の決まり
+
+- **スタイルは、使う部品と同じファイルの一番下に書く。** `styles.ts` のような別ファイルに分けず、`stylex.create` の結果を export しない
+- **並べ方・文字・ボタン・枠は共通部品を使い、同じ見た目を画面ごとに書き直さない。** `apps/app` は `src/components/ui/`、`apps/admin` は Astryx の部品を使う
+- **ファイルが長くなったら、スタイルではなく部品を分ける。** 目安は 150 行で、`.tsx` が 300 行を超えると lint で落ちる
+- **`.stylex.ts` には、アプリ全体で使う値だけを置く。** 1 つの部品でしか使わない値は、その部品のファイルに書く
+- **余白（`margin`・`padding`・`gap`）は 4px の倍数、文字サイズは偶数 px にする。** 文字サイズは 10・12・14・16・18・20・24px から選び、足りないときだけほかの偶数にする
+- **z-index は、共通トークンを用途の名前で参照する。** `apps/app` は `src/styles/tokens.stylex.ts` の `zIndex` にある。`apps/admin` にはまだ無く、要るようになったら同じ名前と値で同じパスに作る
+
+lint が見るものは次のとおり。設定は `.oxlintrc.json`、`style/*` の規則は `oxlint-plugins/style-conventions.mjs` にある。
+
+| 規則 | 見るもの | `--fix` |
+| --- | --- | --- |
+| `stylex/sort-keys` | スタイルの並び順（`order: "clean"`） | 並べ替える |
+| `stylex/no-unused` | 使っていないスタイル | 消す |
+| `stylex/enforce-extension` | `defineVars`・`defineConsts` が `.stylex.ts` にあり、ほかの export と混ざっていないこと | — |
+| `style/styles-at-bottom` | `stylex.create` がファイルの一番下にあり、export されていないこと | — |
+| `style/spacing-scale` | 4px の倍数でない余白 | — |
+| `style/font-size-scale` | 偶数 px でない文字サイズ | — |
+| `style/z-index-token` | z-index に直接書いた数値 | — |
+| `max-lines` | 300 行を超える `.tsx` | — |
+
+- `--fix` の並べ替えは、1 回につき入れ子 1 段しか進まない。残ったらもう一度かける。pre-commit は直り切るまで繰り返す
+- `style/*` が見るのは、`stylex.create`・`stylex.keyframes`・`style` 属性に書いた値と、同じファイルの定数。**`em`・`calc()`・CSS 変数・別ファイルから import した値・CSS ファイルは見ない。** 共通部品を使っているかどうかと合わせて、レビューで見る
+
 ### `apps/app` — StyleX
 
 経緯は [#227](https://github.com/junkisai/web-app-template/pull/227)。
 
-- スタイルは各ファイルの `stylex.create` に書く。`@stylexjs/stylex` は実行時にも残るので dependency、コンパイラの `@stylexjs/unplugin` は devDependency
-- **トークンは色とフォントだけ。** `src/styles/tokens.stylex.ts` の `stylex.defineVars` にまとめる（`defineVars` は `.stylex.ts` のファイルにしか書けない）。余白や文字サイズはトークンにせず、各 `stylex.create` に直接書く
+- 共通部品は `src/components/ui/` の `Stack`（並べ方）・`Text`（文字）・`Button` と `ButtonLink`（ボタンとボタンの見た目のリンク）・`Card`（枠）。props の名前は Astryx に寄せてある。足りない分は `xstyle` で渡す
+- `@stylexjs/stylex` は実行時にも残るので dependency、コンパイラの `@stylexjs/unplugin` は devDependency
+- **トークンは色・フォント・z-index だけ。** `src/styles/tokens.stylex.ts` にまとめ、色とフォントは `stylex.defineVars`、z-index は `stylex.defineConsts` で定義する（どちらも `.stylex.ts` のファイルにしか書けない）。余白や文字サイズはトークンにせず、各 `stylex.create` に直接書く
 - `src/styles/globals.css` は最小限の reset と、`html` / `body` の土台だけ。**StyleX の出力は `globals.css` の要素セレクタより必ず強い**ので、個別の要素のスタイルは `globals.css` ではなく `stylex.create` に書く（`useCSSLayers` は既定の `false`）
 - **配色は light 固定**（`color-scheme: light`）。ダークモードは無い
 - `@/` エイリアスは `vite.config.ts` の `stylex.vite({ aliases })` にも書く。StyleX は `*.stylex.ts` の実体を tsconfig の `paths` を見ずに解決するため
 - build では、`@stylexjs/unplugin` が集めた CSS を、`globals.css` から出る CSS ファイルの末尾に足す。client に配る CSS は 1 枚になる
 - dev のときだけ、`__root.tsx` の head に StyleX の CSS と HMR 用の script を足す（`src/lib/stylex-dev-head.ts`）。TanStack Start は `index.html` を持たないので、プラグインの自動注入が効かない
-- `@stylexjs/eslint-plugin` は使えない。linter が oxlint のため
 
 ### `apps/app` — アイコン
 
@@ -211,19 +236,24 @@ env.APP_BASE_URL // string | undefined
 | 何を | 道具 | 設定 |
 | --- | --- | --- |
 | パッケージ管理 | pnpm（`packageManager` で版を固定、`saveExact: true`） | `pnpm-workspace.yaml` |
-| タスク | Turborepo（`dev`・`lint`・`fmt`・`gen`） | `turbo.json` |
+| タスク | Turborepo（`dev`・`build`・`lint`・`fmt`・`gen`） | `turbo.json` |
 | 型検査 | `tsc --noEmit`（各アプリの `lint:tsc`） | 各アプリの `tsconfig.json` |
-| lint | oxlint（各アプリの `lint:oxlint`） | `.oxlintrc.json` |
+| lint | oxlint（各アプリの `lint:oxlint`）。`@stylexjs/eslint-plugin` と自前の規則を `jsPlugins` で読む | `.oxlintrc.json`・`oxlint-plugins/` |
 | 未使用の検出 | knip（ルートの `lint:knip`） | `knip.jsonc` |
 | format | oxfmt | `.oxfmtrc.json` |
+| lint の規則のテスト | Node の test runner（ルートの `test`） | `oxlint-plugins/__tests__/` |
 | Git フック | lefthook | `lefthook.yml` |
+| PR と `main` の自動チェック | GitHub Actions | `.github/workflows/ci.yml` |
 | 依存の更新 | Renovate | `renovate.json5` |
 
-- `pnpm lint` は、各アプリの `tsc --noEmit` と `oxlint`、ルートの `knip` を流す
+- `pnpm lint` は、各アプリの `tsc --noEmit` と `oxlint`、`oxlint-plugins/` の `oxlint`、ルートの `knip` を流す
+- **oxlint の `jsPlugins` は alpha で、semver の対象外。** oxlint を上げるときは `pnpm test` で規則が効いていることを確かめる
+- Turborepo は `lint` の結果をキャッシュする。`.oxlintrc.json` と `oxlint-plugins/` の変更でやり直すよう、`turbo.json` の `globalDependencies` に入れてある
 - **依存の向きは oxlint の `no-restricted-imports` で止めている。** 中身は [directory-structure.md の lint で強制している](directory-structure.md#lint-で強制している)
 - lefthook の pre-commit がステージ済みの JS/TS に `oxlint --fix` と `oxfmt` をかけ、pre-push が `pnpm lint` を流す
+- GitHub Actions は `pnpm lint`・`pnpm fmt:check`・`pnpm test`・`pnpm build` を流す。フックを飛ばした変更もここで止まる
 - **公開から 7 日未満のバージョンは入れない。** `pnpm-workspace.yaml` の `minimumReleaseAge: 10080`（分）と `renovate.json5` の `minimumReleaseAge: "7 days"` を揃えている。例外の入れ方は [runbooks/minimum-release-age.md](../runbooks/minimum-release-age.md)
-- テストを走らせる仕組み（テストランナーと script）は今は無い。置き場所の規約だけがある（[directory-structure.md のテストの置き場所](directory-structure.md#テストの置き場所)）
+- アプリのテストを走らせる仕組み（テストランナーと script）は今は無い。置き場所の規約だけがある（[directory-structure.md のテストの置き場所](directory-structure.md#テストの置き場所)）
 
 ## デプロイ
 

@@ -2,12 +2,17 @@ pre-commit:
   # oxlint --fix と oxfmt は同じファイルを書き換えるため、並列にせず lint → format の順で流す
   jobs:
     - name: lint
-      glob: '*.{js,jsx,ts,tsx}'
-      run: pnpm exec oxlint --fix {staged_files}
+      glob: '*.{js,jsx,mjs,ts,tsx}'
+      # oxlint --fix は 1 回につき入れ子 1 段しか並べ替えないので、直り切るまで繰り返す
+      run: |
+        for _ in 1 2 3 4; do
+          pnpm exec oxlint --fix {staged_files} > /dev/null && break
+        done
+        pnpm exec oxlint {staged_files}
       stage_fixed: true
       fail_text: リントエラーがあります
     - name: format
-      glob: '*.{js,jsx,ts,tsx}'
+      glob: '*.{js,jsx,mjs,ts,tsx}'
       run: pnpm exec oxfmt {staged_files}
       stage_fixed: true
       fail_text: フォーマットエラーがあります

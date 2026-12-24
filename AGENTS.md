@@ -62,6 +62,8 @@
 
 **`apps/app` のアイコンは `@/lib/icon` の `Icon` を通して描く。** `reicon-react` から import したアイコンを `<Icon icon={Home} />` のように渡す。`<Home />` と直接書くと、ライブラリの既定の太さ 1.5 で描かれてしまう。このアプリの太さ 2 は `Icon` が渡している。
 
+**スタイルは、使う部品と同じファイルの一番下に `stylex.create` で書く。** 並べ方・文字・ボタン・枠は共通部品を使う（`apps/app` は `src/components/ui/`、`apps/admin` は Astryx）。長くなったら `styles.ts` に分けずに部品を分ける。余白・文字サイズ・z-index の決まりと、lint が見る範囲は [overview.md の両アプリに共通の決まり](docs/architecture/overview.md#両アプリに共通の決まり) にある。
+
 ## 置き場所（要約）
 
 上から順に当てはめて、最初に該当したところに置く。パスは `apps/app` で書いているが、`apps/admin` も同じ。
@@ -78,7 +80,7 @@
 
 **迷ったら 4。** 企画やデザインの会話で名前が出てくるなら、そのまとまりで 1 ディレクトリにする。
 
-`src/components/ui`・`src/components/layout`・`src/hooks`・`src/utils` は空の状態で始まる。必要になったらこのパスに作り、別名のディレクトリを新設しない。`scripts/` はフラットに置き、サブディレクトリを作らない。
+`src/components/layout`・`src/hooks`・`src/utils` は空の状態で始まる。必要になったらこのパスに作り、別名のディレクトリを新設しない。`scripts/` はフラットに置き、サブディレクトリを作らない。
 
 **`screens/<画面>/api/` は作らない。** 取得は `routes/` の `loader` からそのまとまりの `api/` を呼ぶ。複数のまとまりをまたぐ画面も、組み合わせるのは `loader` の仕事。
 
@@ -113,7 +115,7 @@ routes/ → screens/ → features/ → components/, hooks/, utils/, lib/
 - ディレクトリ → kebab-case（`screens/user-detail/`, `features/users/`, `components/ui/`）
 - ファイル → kebab-case（`user-card.tsx`, `get-users.ts`）
 - ファイル名と中の識別子は綴りだけ変えて対応させる（`user-card.tsx` が `UserCard` を export）。default export は使わない
-- CSS やテストを添えたくなったら kebab-case のディレクトリを切って `index.tsx` に置く
+- テストを添えたくなったら kebab-case のディレクトリを切って `index.tsx` に置く
 - バレルファイル（再 export だけの `index.ts`）は作らない
 
 **import のパスは `git ls-files` の表記と一字一句合わせる。**

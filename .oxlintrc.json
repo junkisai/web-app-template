@@ -1,11 +1,29 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["import", "typescript", "unicorn"],
+  "jsPlugins": [
+    { "name": "stylex", "specifier": "@stylexjs/eslint-plugin" },
+    "./oxlint-plugins/style-conventions.mjs"
+  ],
   "categories": {
     "correctness": "error"
   },
-  "rules": {},
+  "rules": {
+    "stylex/enforce-extension": "error",
+    "stylex/no-unused": "error",
+    "stylex/sort-keys": ["error", { "order": "clean" }],
+    "style/font-size-scale": "error",
+    "style/spacing-scale": "error",
+    "style/styles-at-bottom": "error",
+    "style/z-index-token": "error"
+  },
   "overrides": [
+    {
+      "files": ["**/src/**/*.tsx"],
+      "rules": {
+        "max-lines": ["error", { "max": 300 }]
+      }
+    },
     {
       "files": ["**/src/routes/**"],
       "rules": {
