@@ -1,12 +1,5 @@
 import * as stylex from '@stylexjs/stylex'
 
-/**
- * 画面から参照する色とフォント。色の値は移行前に使っていた Tailwind v4 の
- * 既定パレット（slate / emerald / rose）をそのまま写している。
- *
- * `defineVars` は `.stylex.ts` のファイルにしか書けない（StyleX の制約）。
- * 余白や文字サイズはトークンにせず、各 `stylex.create` に直接書く。
- */
 export const colors = stylex.defineVars({
   // slate-900
   text: 'oklch(20.8% 0.042 265.755)',

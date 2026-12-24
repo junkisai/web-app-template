@@ -1,3 +1,5 @@
+import stylexPlugin from '@stylexjs/eslint-plugin'
+
 const BASE_FONT_SIZE_PX = 16
 
 const SPACING_PROPERTY =
@@ -32,6 +34,12 @@ function getKeyName(property) {
     : String(property.key.value)
 }
 
+function unwrapType(node) {
+  return ['TSAsExpression', 'TSSatisfiesExpression'].includes(node?.type)
+    ? unwrapType(node.expression)
+    : node
+}
+
 function createStylexTracker() {
   const namespaces = new Set()
   const named = new Map()
@@ -60,46 +68,130 @@ function createStylexTracker() {
   }
 }
 
-function collectLiterals(node, constants, seen = new Set()) {
-  if (!node) return []
-  const collect = (child) => collectLiterals(child, constants, seen)
-
-  switch (node.type) {
-    case 'Literal':
-      return [{ node, value: node.value }]
-    case 'UnaryExpression':
-      return node.operator === '-' && typeof node.argument.value === 'number'
-        ? [{ node, value: -node.argument.value }]
-        : []
-    case 'TemplateLiteral':
-      return node.expressions.length === 0
-        ? [{ node, value: node.quasis[0].value.cooked }]
-        : []
-    case 'ConditionalExpression':
-      return [...collect(node.consequent), ...collect(node.alternate)]
-    case 'LogicalExpression':
-    case 'BinaryExpression':
-      return [...collect(node.left), ...collect(node.right)]
-    case 'ArrayExpression':
-      return node.elements.flatMap(collect)
-    case 'CallExpression':
-      return node.arguments.flatMap(collect)
-    case 'ObjectExpression':
-      return node.properties.flatMap((property) => collect(property.value))
-    case 'TSAsExpression':
-    case 'TSSatisfiesExpression':
-      return collect(node.expression)
-    case 'Identifier': {
-      if (seen.has(node.name) || !constants.has(node.name)) return []
-      return collectLiterals(
-        constants.get(node.name),
-        constants,
-        new Set([...seen, node.name]),
-      ).map(({ value }) => ({ node, value }))
+function findConstant(identifier, sourceCode) {
+  let scope = sourceCode.getScope(identifier)
+  while (scope) {
+    const variable = scope.set.get(identifier.name)
+    if (variable) {
+      const definition = variable.defs[0]?.node
+      return definition?.type === 'VariableDeclarator' &&
+        definition.id.type === 'Identifier' &&
+        definition.parent.kind === 'const'
+        ? definition.init
+        : null
     }
-    default:
-      return []
+    scope = scope.upper
   }
+  return null
+}
+
+const UNRESOLVED_ARITHMETIC = Symbol('unresolved arithmetic')
+
+const ARITHMETIC = {
+  '+': (left, right) => left + right,
+  '-': (left, right) => left - right,
+  '*': (left, right) => left * right,
+  '/': (left, right) => left / right,
+}
+
+function createResolver(sourceCode, stylex) {
+  function follow(node, seen) {
+    const target = unwrapType(node)
+    if (target?.type !== 'Identifier') return target
+    const constant = findConstant(target, sourceCode)
+    if (!constant || seen.has(constant)) return null
+    seen.add(constant)
+    return follow(constant, seen)
+  }
+
+  function getBranches(node) {
+    const target = follow(node, new Set())
+    switch (target?.type) {
+      case 'ConditionalExpression':
+        return [target.consequent, target.alternate].flatMap(getBranches)
+      case 'LogicalExpression':
+        return [target.left, target.right].flatMap(getBranches)
+      case undefined:
+        return []
+      default:
+        return [target]
+    }
+  }
+
+  function getSingleValue(node) {
+    const values = getValues(node)
+    return values.length === 1 && typeof values[0].value !== 'symbol'
+      ? values[0].value
+      : undefined
+  }
+
+  function getArithmeticValue({ operator, left, right }) {
+    const operands = [getSingleValue(left), getSingleValue(right)]
+    return ARITHMETIC[operator] && operands.every((value) => value != null)
+      ? ARITHMETIC[operator](...operands)
+      : UNRESOLVED_ARITHMETIC
+  }
+
+  function getTemplateValue({ quasis, expressions }) {
+    const parts = expressions.map(getSingleValue)
+    return parts.includes(undefined)
+      ? undefined
+      : quasis
+          .map((quasi, index) => quasi.value.cooked + (parts[index] ?? ''))
+          .join('')
+  }
+
+  function getValues(node) {
+    return getBranches(node).flatMap((target) => {
+      switch (target.type) {
+        case 'Literal':
+          return [{ node: target, value: target.value }]
+        case 'UnaryExpression': {
+          const value = getSingleValue(target.argument)
+          return target.operator === '-' && typeof value === 'number'
+            ? [{ node: target, value: -value }]
+            : []
+        }
+        case 'BinaryExpression':
+          return [{ node: target, value: getArithmeticValue(target) }]
+        case 'TemplateLiteral': {
+          const value = getTemplateValue(target)
+          return value === undefined ? [] : [{ node: target, value }]
+        }
+        case 'ArrayExpression':
+          return target.elements.flatMap(getValues)
+        case 'CallExpression':
+          return stylex.getCalledFunction(target) === 'firstThatWorks'
+            ? target.arguments.flatMap(getValues)
+            : []
+        case 'ObjectExpression':
+          return target.properties.flatMap((property) =>
+            getValues(property.value ?? property.argument),
+          )
+        default:
+          return []
+      }
+    })
+  }
+
+  function getStyleObjects(node) {
+    return getBranches(node).flatMap((target) => {
+      switch (target.type) {
+        case 'ObjectExpression':
+          return [target]
+        case 'ArrowFunctionExpression':
+          return target.body.type === 'BlockStatement'
+            ? target.body.body
+                .filter(({ type }) => type === 'ReturnStatement')
+                .flatMap(({ argument }) => getStyleObjects(argument))
+            : getStyleObjects(target.body)
+        default:
+          return []
+      }
+    })
+  }
+
+  return { getValues, getStyleObjects }
 }
 
 function createValueRule({ description, matchesProperty, findProblem }) {
@@ -107,45 +199,54 @@ function createValueRule({ description, matchesProperty, findProblem }) {
     meta: { type: 'problem', docs: { description }, schema: [] },
     create(context) {
       const stylex = createStylexTracker()
-      const constants = new Map()
-      let styleDepth = 0
+      const { getValues, getStyleObjects } = createResolver(
+        context.sourceCode,
+        stylex,
+      )
+      const checked = new Set()
 
-      const isStyleCall = (node) =>
-        ['create', 'keyframes'].includes(stylex.getCalledFunction(node))
-      const isStyleAttribute = (node) => node.name.name === 'style'
+      function checkStyleObject(object) {
+        if (checked.has(object)) return
+        checked.add(object)
+
+        for (const property of object.properties) {
+          if (property.type === 'SpreadElement') {
+            getStyleObjects(property.argument).forEach(checkStyleObject)
+            continue
+          }
+          const name = getKeyName(property)
+          if (name === null || !matchesProperty(name)) {
+            getStyleObjects(property.value).forEach(checkStyleObject)
+            continue
+          }
+          for (const { node, value } of getValues(property.value)) {
+            const problem = findProblem(value)
+            if (!problem || checked.has(node)) continue
+            checked.add(node)
+            context.report({
+              node,
+              message: `${problem}（${context.sourceCode.getText(node)}）`,
+            })
+          }
+        }
+      }
 
       return {
         ImportDeclaration: stylex.ImportDeclaration,
-        Program(node) {
-          for (const statement of node.body) {
-            const declaration = statement.declaration ?? statement
-            if (declaration.type !== 'VariableDeclaration') continue
-            if (declaration.kind !== 'const') continue
-            for (const { id, init } of declaration.declarations) {
-              if (id.type === 'Identifier') constants.set(id.name, init)
+        CallExpression(node) {
+          const calledFunction = stylex.getCalledFunction(node)
+          if (!['create', 'keyframes'].includes(calledFunction)) return
+          for (const styles of getStyleObjects(node.arguments[0])) {
+            for (const style of styles.properties) {
+              getStyleObjects(style.value ?? style.argument).forEach(
+                checkStyleObject,
+              )
             }
           }
         },
-        CallExpression(node) {
-          if (isStyleCall(node)) styleDepth++
-        },
-        'CallExpression:exit'(node) {
-          if (isStyleCall(node)) styleDepth--
-        },
         JSXAttribute(node) {
-          if (isStyleAttribute(node)) styleDepth++
-        },
-        'JSXAttribute:exit'(node) {
-          if (isStyleAttribute(node)) styleDepth--
-        },
-        Property(node) {
-          if (styleDepth === 0) return
-          const name = getKeyName(node)
-          if (name === null || !matchesProperty(name)) return
-          for (const literal of collectLiterals(node.value, constants)) {
-            const message = findProblem(literal.value)
-            if (message) context.report({ node: literal.node, message })
-          }
+          if (node.name.name !== 'style') return
+          getStyleObjects(node.value?.expression).forEach(checkStyleObject)
         },
       }
     },
@@ -165,7 +266,7 @@ const spacingScale = createValueRule({
   matchesProperty: (name) => SPACING_PROPERTY.test(name),
   findProblem: (value) =>
     getPxValues(value).some((px) => !isMultipleOf(px, 4))
-      ? `余白は 4px の倍数にしてください（${value}）`
+      ? '余白は 4px の倍数にしてください'
       : null,
 })
 
@@ -174,7 +275,7 @@ const fontSizeScale = createValueRule({
   matchesProperty: (name) => name === 'fontSize',
   findProblem: (value) =>
     getPxValues(value).some((px) => !isMultipleOf(px, 2))
-      ? `文字サイズは 10・12・14・16・18・20・24px から選び、ほかが必要なときも偶数 px にしてください（${value}）`
+      ? '文字サイズは 10・12・14・16・18・20・24px から選び、ほかが必要なときも偶数 px にしてください'
       : null,
 })
 
@@ -182,8 +283,10 @@ const zIndexToken = createValueRule({
   description: 'z-index は共通トークンを使う',
   matchesProperty: (name) => name === 'zIndex',
   findProblem: (value) =>
-    typeof value === 'number' || /^\s*[+-]?\d+\s*$/.test(value)
-      ? `z-index に数値を直接書かず、共通トークンを用途の名前で参照してください（${value}）`
+    value === UNRESOLVED_ARITHMETIC ||
+    typeof value === 'number' ||
+    /^\s*[+-]?\d+\s*$/.test(value)
+      ? 'z-index に数値を直接書かず、共通トークンを用途の名前で参照してください'
       : null,
 })
 
@@ -195,43 +298,55 @@ const stylesAtBottom = {
   },
   create(context) {
     const stylex = createStylexTracker()
+    const createCalls = []
 
-    const getStyleNames = (statement) => {
-      const declaration = statement.declaration ?? statement
-      if (declaration.type !== 'VariableDeclaration') return []
-      return declaration.declarations
-        .filter(({ init }) => stylex.getCalledFunction(init) === 'create')
-        .map(({ id }) => id.name)
-    }
+    const isCreateCall = (node) =>
+      stylex.getCalledFunction(unwrapType(node)) === 'create'
+
+    const getStyleDeclarators = (statement) =>
+      statement.type === 'VariableDeclaration'
+        ? statement.declarations.filter(({ init }) => isCreateCall(init))
+        : []
 
     return {
       ImportDeclaration: stylex.ImportDeclaration,
-      'Program:exit'(program) {
-        const styleNames = new Set(program.body.flatMap(getStyleNames))
-        const isStyles = (statement) => getStyleNames(statement).length > 0
+      CallExpression(node) {
+        if (isCreateCall(node)) createCalls.push(node)
+      },
+      'Program:exit'({ body }) {
+        const isStyles = (statement) =>
+          getStyleDeclarators(statement).length > 0
+        const declarators = body.flatMap(getStyleDeclarators)
+        const styleNames = new Set(declarators.map(({ id }) => id.name))
+        const topLevelCalls = new Set(
+          declarators.map(({ init }) => unwrapType(init)),
+        )
 
-        program.body.forEach((statement, index) => {
-          const exportsStyles =
-            (statement.type === 'ExportNamedDeclaration' &&
-              (isStyles(statement) ||
-                statement.specifiers.some(({ local }) =>
-                  styleNames.has(local.name),
-                ))) ||
-            (statement.type === 'ExportDefaultDeclaration' &&
-              (styleNames.has(statement.declaration.name) ||
-                stylex.getCalledFunction(statement.declaration) === 'create'))
-          if (exportsStyles) {
+        for (const node of createCalls) {
+          if (topLevelCalls.has(node)) continue
+          context.report({
+            node,
+            message:
+              'スタイルは、使う部品と同じファイルの一番下に、export しない const で書いてください。共有したい見た目は部品にしてください',
+          })
+        }
+
+        body.forEach((statement, index) => {
+          const exported =
+            statement.type === 'ExportNamedDeclaration'
+              ? statement.specifiers.map(({ local }) => local.name)
+              : statement.type === 'ExportDefaultDeclaration'
+                ? [unwrapType(statement.declaration).name]
+                : []
+          if (exported.some((name) => styleNames.has(name))) {
             context.report({
               node: statement,
               message:
-                'スタイルを export しないでください。使う部品と同じファイルに書き、共有したい見た目は部品にしてください',
+                'スタイルを export しないでください。共有したい見た目は部品にしてください',
             })
           }
 
-          if (
-            isStyles(statement) &&
-            !program.body.slice(index).every(isStyles)
-          ) {
+          if (isStyles(statement) && !body.slice(index).every(isStyles)) {
             context.report({
               node: statement,
               message: 'スタイルはファイルの一番下に書いてください',
@@ -243,9 +358,47 @@ const stylesAtBottom = {
   },
 }
 
+const pluginNoUnused = stylexPlugin.rules['no-unused']
+
+const noUnused = {
+  meta: pluginNoUnused.meta,
+  create(context) {
+    const unused = []
+    const wholeReferences = new Set()
+    const visitor = pluginNoUnused.create({
+      options: context.options,
+      sourceCode: context.sourceCode,
+      report: (problem) => unused.push(problem),
+    })
+
+    return {
+      ...visitor,
+      Identifier(node) {
+        const { parent } = node
+        const isStaticAccess =
+          parent.type === 'MemberExpression' &&
+          (parent.object === node || !parent.computed)
+        const isDeclaration =
+          parent.type === 'VariableDeclarator' && parent.id === node
+        if (!isStaticAccess && !isDeclaration) wholeReferences.add(node.name)
+      },
+      'Program:exit'(node) {
+        visitor['Program:exit'](node)
+        for (const problem of unused) {
+          const createCall = problem.node.parent.parent
+          if (!wholeReferences.has(createCall.parent.id.name)) {
+            context.report(problem)
+          }
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'style' },
   rules: {
+    'no-unused': noUnused,
     'spacing-scale': spacingScale,
     'font-size-scale': fontSizeScale,
     'z-index-token': zIndexToken,

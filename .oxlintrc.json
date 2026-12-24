@@ -10,9 +10,9 @@
   },
   "rules": {
     "stylex/enforce-extension": "error",
-    "stylex/no-unused": "error",
-    "stylex/sort-keys": ["error", { "order": "clean" }],
+    "stylex/sort-keys": ["error", { "order": "clean", "enableMediaQueryOrder": true }],
     "style/font-size-scale": "error",
+    "style/no-unused": "error",
     "style/spacing-scale": "error",
     "style/styles-at-bottom": "error",
     "style/z-index-token": "error"
